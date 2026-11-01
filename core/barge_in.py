@@ -51,7 +51,7 @@ class BargeInDetector:
     def __init__(
         self,
         min_rms: float = 900.0,        # absolute loudness floor (int16 RMS)
-        margin: float = 1.9,           # voice must be this many times louder than echo
+        margin: float = 1.7,           # voice must be this many times louder than echo
         hold_blocks: int = 3,          # voice blocks needed ...
         window_blocks: int = 5,        # ... out of the last N blocks
         warmup_blocks: int = 6,        # blocks used to learn echo before judging

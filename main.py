@@ -83,11 +83,17 @@ USE_LIVE_CAPTIONS      = False
 ENABLE_PROACTIVE_AUDIO = False
 
 # Voice barge-in: talk over JARVIS and it stops and listens.
-# BARGE_IN_MIN_RMS is the loudness your voice must exceed while JARVIS is
-# speaking. With headphones 800-1200 works well. On open speakers use
-# 1500-2500 if JARVIS cuts itself off; lower it if you must shout to interrupt.
+# Tuning guide:
+#   * It interrupts itself  -> RAISE  BARGE_IN_MARGIN (e.g. 2.3) and BARGE_IN_MIN_RMS (e.g. 1200)
+#   * It ignores you        -> LOWER  BARGE_IN_MARGIN (e.g. 1.5) and BARGE_IN_MIN_RMS (e.g. 600)
+#   * Needs you to talk too long -> lower BARGE_IN_HOLD (e.g. 2)
+#   * Triggers on short noises   -> raise BARGE_IN_HOLD (e.g. 4) and BARGE_IN_WINDOW (e.g. 6)
+# Headphones remove the echo problem completely.
 USE_BARGE_IN      = True
-BARGE_IN_MIN_RMS  = 1200.0
+BARGE_IN_MIN_RMS  = 900.0
+BARGE_IN_MARGIN   = 1.9
+BARGE_IN_HOLD     = 3
+BARGE_IN_WINDOW   = 5
 
 # How long the assistant stays awake with no user speech before it auto-sleeps
 # again (wake-word mode only).
@@ -407,7 +413,16 @@ class JarvisLive:
         self._vision_busy          = False   # True while a vision capture/inject cycle is in flight
         self._interrupted          = False   # True while draining audio after user interrupt
         self._gen_active           = False   # True while the model is mid-turn (audio arriving, no turn_complete yet)
-        self._barge                = BargeInDetector(min_rms=BARGE_IN_MIN_RMS)
+        self._barge = BargeInDetector(
+            min_rms=BARGE_IN_MIN_RMS,
+            margin=BARGE_IN_MARGIN,
+            hold_blocks=BARGE_IN_HOLD,
+            window_blocks=BARGE_IN_WINDOW,
+            sample_rate=SEND_SAMPLE_RATE,
+            debug=True,              # set to False once it works
+        )
+        self._play_rms             = 0.0   # loudness of what JARVIS is playing right now
+        self._play_rms_t           = 0.0   # when that loudness was measured
         self._barge_preroll        = collections.deque(maxlen=5)   # ~320 ms of mic kept while JARVIS speaks
         self.ui.on_text_command   = self._on_text_command
         self.ui.on_remote_clicked = self._make_remote_key
@@ -982,7 +997,10 @@ class JarvisLive:
             # but the local detector watches for a real voice over the echo.
             if jarvis_speaking and USE_BARGE_IN and not self.ui.muted and not self._phone_active:
                 self._barge_preroll.append(indata.tobytes())
-                if self._barge.feed(indata):
+                # Tell the detector how loud JARVIS is right now, so it can
+                # predict the echo instead of guessing.
+                ref = self._play_rms if (time.monotonic() - self._play_rms_t) < 0.3 else None
+                if self._barge.feed(indata, ref=ref):
                     pre = list(self._barge_preroll)
                     self._barge_preroll.clear()
 
@@ -1268,6 +1286,15 @@ class JarvisLive:
                 try:
                     self.ui.set_audio_level(_pcm_level(
                         np.frombuffer(bytes(batch), dtype=np.int16)))
+                except Exception:
+                    pass
+
+                # Remember how loud JARVIS is right now: the barge-in detector
+                # uses this to tell JARVIS's own echo apart from your voice.
+                try:
+                    _p = np.frombuffer(bytes(batch), dtype=np.int16).astype(np.float32)
+                    self._play_rms   = float(np.sqrt(np.mean(_p * _p))) if _p.size else 0.0
+                    self._play_rms_t = time.monotonic()
                 except Exception:
                     pass
 
