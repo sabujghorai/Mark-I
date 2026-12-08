@@ -1,6 +1,5 @@
 """
 Screen & webcam capture for JARVIS vision.
-
 Provides:
     _capture_screen()
     _capture_camera()
