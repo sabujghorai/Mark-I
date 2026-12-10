@@ -79,7 +79,7 @@ from core.wake_word             import (
 #   input transcript (free, no extra calls).
 # ENABLE_PROACTIVE_AUDIO: lets the model decide whether speech is addressed to
 #   it. It can add delay before the first word and needs the v1alpha API.
-USE_LIVE_CAPTIONS      = False
+USE_LIVE_CAPTIONS      = True
 ENABLE_PROACTIVE_AUDIO = False
 
 # Voice barge-in: talk over JARVIS and it stops and listens.

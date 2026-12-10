@@ -30,11 +30,11 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 CAPTION_MODEL  = "gemini-flash-latest"
-PARTIAL_EVERY  = 3.0     # seconds between in-place updates while you speak
-PARTIAL_WINDOW = 10.0    # only the last N seconds are sent for a partial
-END_SILENCE    = 0.8     # seconds of quiet that finalises a sentence
+PARTIAL_EVERY  = 0.7     # seconds between in-place updates while you speak
+PARTIAL_WINDOW = 8.0     # only the last N seconds are sent for a partial
+END_SILENCE    = 0.6     # seconds of quiet that finalises a sentence
 MAX_UTTERANCE  = 15.0    # force-finalise very long sentences
-MIN_AUDIO      = 0.5     # don't decode anything shorter than this
+MIN_AUDIO      = 0.4     # don't decode anything shorter than this
 
 
 class LiveSTT:
@@ -98,8 +98,14 @@ class LiveSTT:
                 model=CAPTION_MODEL,
                 contents=[
                     types.Part.from_bytes(data=buf.getvalue(), mime_type="audio/wav"),
-                    "Transcribe the speech in this audio and translate it into English. "
-                    "Reply with ONLY the English text. If there is no clear speech, reply with nothing.",
+                    "Listen to the audio and automatically identify the language "
+                    "being spoken. The speaker may use Hindi, Bengali, English, "
+                    "Hinglish, or any other language you can understand. "
+                    "Translate everything spoken into natural, accurate English. "
+                    "Preserve the original meaning. Do not summarize, explain, "
+                    "or add information. "
+                    "Return ONLY the English translation. "
+                    "If speech is unclear or absent, return an empty response."
                 ],
             )
             text = (resp.text or "").strip()
