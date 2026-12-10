@@ -1345,7 +1345,7 @@ class JarvisLive:
             )
 
         prompt = f"""
-    You are JARVIS, the user's personal AI assistant.
+    You are Ai, the user's personal AI assistant that made by Sabuj ghorai.
 
     This is a new startup session.
 
@@ -1374,6 +1374,18 @@ class JarvisLive:
     - Then ask whether they want another question.
     - Keep track of the score during the conversation.
     - Never make up facts or incorrect answers.
+
+
+    QUESTION VARIETY RULES:
+
+    - Every startup must begin with a fresh GK question.
+    - Never intentionally repeat a previously asked question.
+    - Change the topic every time.
+    - Randomly select from science, technology, AI,
+    geography, history, space, sports and nature.
+    - Avoid common textbook questions.
+    - Prefer interesting and challenging questions.
+    - Never ask the same question with slightly different wording.
 
     IMPORTANT:
     - Do not fetch, read, or announce news.
