@@ -1,5 +1,5 @@
 """
-core/audio_devices.py — pick which microphone and which speakers JARVIS uses.
+core/audio_devices.py — pick which microphone and which speakers (AI) uses.
 
 WHY
     Both audio streams in main.py were opened without a `device=` argument, so

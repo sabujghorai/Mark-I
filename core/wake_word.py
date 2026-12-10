@@ -1,5 +1,5 @@
 """
-Local wake-word and gesture detection for JARVIS.
+Local wake-word and gesture detection for AI name.
 
 Wake triggers:
     1. "Hey Buddy"

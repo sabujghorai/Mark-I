@@ -1,7 +1,0 @@
-09:00 AM - Check Emails & Alerts
-10:00 AM - MLOps Project Sync
-11:00 AM - Development Time
-01:00 PM - Lunch Break
-02:00 PM - Model Training & Evaluation
-04:00 PM - Documentation / Code Review
-06:00 PM - Wrap Up

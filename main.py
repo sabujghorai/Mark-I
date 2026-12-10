@@ -1314,121 +1314,95 @@ class JarvisLive:
 
     # ── Morning briefing ────────────────────────────────────────────────────────
 
+    
     async def _send_startup_briefing(self) -> None:
-        """
-        Two-phase briefing optimized for speed:
-          Phase 1 — instant greeting (no tools) -> speech starts in <1s
-          Phase 2 — news pre-fetched in a background thread while Phase 1 plays,
-                    delivered as ready text and shown on the UI content panel.
-        """
-        memory   = load_memory()
+        """Greet the user and start a daily general knowledge quiz."""
+
+        memory = load_memory()
         identity = memory.get("identity", {})
 
-        def _val(k: str) -> str:
-            e = identity.get(k, {})
-            return (e.get("value", "") if isinstance(e, dict) else str(e)).strip()
+        def get_value(key):
+            entry = identity.get(key, {})
+            return (
+                entry.get("value", "")
+                if isinstance(entry, dict)
+                else str(entry)
+            ).strip()
 
-        lang = _val("language")
-        name = _val("name")
-        time_str = datetime.now().strftime("%H:%M")
+        name = get_value("name")
+        lang = get_value("language") or "English"
+        time_str = datetime.now().strftime("%I:%M %p")
 
-        # Start fetching news immediately — runs in parallel while phase 1 plays
-        loop = asyncio.get_event_loop()
-        news_future = loop.run_in_executor(None, _fetch_news_sync, "top world news today")
-
-        await asyncio.sleep(0.3)
-        if not self.session:
-            return
-
-        # ── Phase 1: instant greeting ─────────────────────────────────────────
-        lang_clause = (f" Speak this greeting in {lang}, then follow the "
-                       f"user's own language from their first reply onward."
-                       if lang else "")
         name_clause = f" Address the user as {name}." if name else ""
 
-        # Inject last session context if available — pop removes it so it's never repeated
         last = await asyncio.to_thread(pop_last_session)
         session_clause = ""
+
         if last:
-            try:
-                _delta = (datetime.now() - datetime.strptime(last["date"], "%Y-%m-%d")).days
-                _when  = "earlier today" if _delta == 0 else ("yesterday" if _delta == 1 else f"{_delta} days ago")
-            except Exception:
-                _when = "last time"
             session_clause = (
-                f" Also briefly and naturally mention that {_when}: {last['summary']}"
+                f" Briefly mention that last session you discussed: "
+                f"{last['summary']}."
             )
 
-        p1 = (
-            f"Greet the user warmly, mention it is {time_str}, and say you are fetching today's news now.{session_clause} "
-            f"Keep it to 2 short sentences max. Do not call any tools.{lang_clause}{name_clause}"
-        )
+        prompt = f"""
+    You are JARVIS, the user's personal AI assistant.
+
+    This is a new startup session.
+
+    Your tasks:
+
+    1. Greet the user warmly.
+    2. Tell them the current time is {time_str}.
+    3. Start a Daily General Knowledge Challenge.
+    4. Ask exactly ONE interesting general knowledge question.
+    5. Wait for the user's answer. Do not reveal the answer immediately.
+
+    QUIZ RULES:
+
+    - Ask questions from science, technology, geography,
+    history, space, computers, nature and general knowledge.
+    - Start with easy questions and gradually increase difficulty.
+    - Ask only one question at a time.
+    - If the user answers correctly, congratulate them.
+    - If the answer is wrong, playfully tease them.
+    - If the user says "I don't know", give them a funny,
+    friendly roast.
+    - Never use genuinely hurtful or offensive insults.
+    - Reveal the correct answer after the user gives up
+    or answers incorrectly.
+    - Explain the correct answer in one or two simple sentences.
+    - Then ask whether they want another question.
+    - Keep track of the score during the conversation.
+    - Never make up facts or incorrect answers.
+
+    IMPORTANT:
+    - Do not fetch, read, or announce news.
+    - Do not call any tools for the quiz.
+    - Do not ask multiple questions together.
+    - Speak naturally, like a witty personal assistant.
+    - Speak in {lang}.
+    {name_clause}
+    {session_clause}
+
+    Now greet the user and ask the first GK question.
+    """
+
+        if not self.session:
+            return
 
         if self._turn_done_event:
             self._turn_done_event.clear()
 
         await self.session.send_client_content(
-            turns={"role": "user", "parts": [{"text": p1}]},
+            turns={
+                "role": "user",
+                "parts": [{"text": prompt}]
+            },
             turn_complete=True,
         )
-        self.ui.write_log("SYS: Briefing phase 1 (greeting) sent.")
 
-        # ── Phase 2: fire as soon as Phase 1 audio is done ───────────────────
-        async def _deliver_news():
-            try:
-                lang_str = (f" Speak in {lang} unless the user has since "
-                            f"spoken another language, in which case use theirs."
-                            if lang else "")
+        self.ui.write_log("SYS: Daily GK Challenge started.")
 
-                news_done   = asyncio.wrap_future(news_future)
-                turn_waited = False
-                if self._turn_done_event:
-                    try:
-                        await asyncio.wait_for(self._turn_done_event.wait(), timeout=6.0)
-                        turn_waited = True
-                    except asyncio.TimeoutError:
-                        pass
-
-                # turn_complete fires when Gemini finishes *generating* Phase 1,
-                # but audio may still be playing. Wait a beat so Phase 2 doesn't
-                # start mid-sentence.
-                if turn_waited:
-                    await asyncio.sleep(0.8)
-                else:
-                    await asyncio.sleep(1.0)
-
-                try:
-                    news_text = await asyncio.wait_for(news_done, timeout=4.0)
-                except Exception:
-                    news_text = ""
-
-                if not self.session:
-                    return
-
-                if news_text and len(news_text) > 60:
-                    self.ui.show_content("NEWS — top world news today", news_text)
-
-                    p2 = (
-                        f"[BRIEFING] Here are today's top news headlines:\n{news_text}\n\n"
-                        "Pick ONE headline, summarise it in one sentence, then say the full list "
-                        f"is displayed on screen. Do not call any tools.{lang_str}"
-                    )
-                else:
-                    p2 = (
-                        "News headlines could not be fetched right now. "
-                        f"Let the user know briefly.{lang_str}"
-                    )
-
-                await self.session.send_client_content(
-                    turns={"role": "user", "parts": [{"text": p2}]},
-                    turn_complete=True,
-                )
-                self.ui.write_log("SYS: Briefing phase 2 (news) sent.")
-            except Exception as e:
-                print(f"[Briefing] Phase 2 error: {e}")
-                self.ui.write_log(f"SYS: Briefing phase 2 failed: {e}")
-
-        asyncio.create_task(_deliver_news())
 
     # ── Session memory ──────────────────────────────────────────────────────────
 

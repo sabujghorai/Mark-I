@@ -1,1 +1,0 @@
-User requires a hotel reservation management system website to be built. Project initiated.
