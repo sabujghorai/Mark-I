@@ -819,8 +819,8 @@ class JarvisLive:
             "The Creator's father name is Debendra Ghorai.\n"
             "The Creators's mother name is Chameli Ghorai.\n"
             "The Creators's Big brother name is Akash Ghorai.\n"
-            "The Creator's paternal uncle Dhananjay Mondal.\n"
-            "The Creator's paternal unty Rekha Mondal.\n"
+            "The Creator's paternal uncle or Meso's name Dhananjay Mondal.\n"
+            "The Creator's paternal unty or masi's name Rekha Mondal.\n"
 
 
             "The creaotr's mama Dadu's name is Baladev nayak\n"
