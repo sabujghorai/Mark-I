@@ -3,7 +3,7 @@ ui.py - JARVIS interface (reference-screenshot layout).
 
   * header: "<NAME> - MARK LIII", gear, centred title, clock
   * big dotted orb (orb_hud.OrbCanvas) with status line
-  * right column: ACTIVITY LOG + LIVE TRANSCRIPT (typed out along with the voice)
+  * right column: LIVE TRANSCRIPT (one continuous HUD-subtitle box, typed out with the voice)
   * bottom bar: INTERRUPT + round microphone button
 
 Needs orb_hud.py (the new one) next to this file. Public API of JarvisUI is
@@ -35,6 +35,7 @@ from PyQt6.QtGui import (
     QBrush, QColor, QConicalGradient, QDragEnterEvent, QDropEvent, QFont,
     QFontDatabase, QKeySequence, QLinearGradient, QPainter, QPainterPath,
     QPen, QPixmap, QRadialGradient, QShortcut,
+    QTextBlockFormat, QTextCharFormat, QTextCursor,
 )
 from PyQt6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
@@ -192,7 +193,185 @@ def qcol(h: str, a: int = 255) -> QColor:
 
 
 from orb_hud import OrbCanvas
-from subtitle_hud import TranscriptWidget, RedGlowOrb
+from subtitle_hud import RedGlowOrb
+
+
+def _hud_font(size: int = 15) -> QFont:
+    """Condensed HUD subtitle font: first installed family from the list wins.
+    Install 'Rajdhani' (Google Fonts) for the closest match to the reference."""
+    have = set(QFontDatabase.families())
+    for fam in ("Rajdhani", "Bahnschrift", "Barlow Semi Condensed",
+                "DIN Alternate", "DIN Condensed", "Avenir Next Condensed",
+                "Helvetica Neue", "Arial"):
+        if fam in have:
+            break
+    else:
+        fam = "Arial"
+    f = QFont(fam, size)
+    f.setWeight(QFont.Weight.DemiBold)
+    f.setCapitalization(QFont.Capitalization.AllUppercase)
+    f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.0)
+    return f
+
+
+class TranscriptWidget(QFrame):
+    """
+    Live transcript in ONE box. Speech flows as a continuous paragraph with a
+    highlight strip behind every line (game-HUD subtitle look) instead of one
+    separate box per sentence. A new paragraph starts only when the speaker
+    changes, after "end turn", or after a long pause. AI text types itself out.
+
+    Same API as the old widget: feed(role, text), live(role, text, final),
+    set_ai_name(name).
+    """
+    _MAX_CHARS = 700        # oldest paragraphs drop off after this much text
+    _PAUSE_NEW_PARA = 6.0   # seconds of silence before a new paragraph starts
+
+    def __init__(self, ai_name="JARVIS", you_color="#ff3355", ai_color="#00d4ff",
+                 bg="#010d14", border="#0d3347", parent=None):
+        super().__init__(parent)
+        self._ai_name = ai_name
+        self._you = QColor(you_color)
+        self._ai = QColor(ai_color)
+        self._paras: list[dict] = []
+        self._closed = False          # "end turn" received: next chunk = new paragraph
+        self._last_t = 0.0
+
+        self.setObjectName("TranscriptBox")
+        self.setStyleSheet(
+            f"QFrame#TranscriptBox {{ background: {bg}; border: 1px solid {border}; "
+            f"border-radius: 10px; }}")
+
+        self._view = QTextEdit(self)
+        self._view.setReadOnly(True)
+        self._view.setFrameShape(QFrame.Shape.NoFrame)
+        self._view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._view.setFont(_hud_font(15))
+        self._view.setStyleSheet("QTextEdit { background: transparent; border: none; }")
+        self._view.viewport().setAutoFillBackground(False)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 10, 12, 10)
+        lay.addWidget(self._view)
+
+        self._tmr = QTimer(self)
+        self._tmr.setInterval(22)
+        self._tmr.timeout.connect(self._tick)
+
+    # ── public API ───────────────────────────────────────────────────────────
+    def set_ai_name(self, name: str):
+        self._ai_name = name
+
+    def feed(self, role: str, text: str):
+        if role == "end":
+            self._closed = True
+            return
+        if not text:
+            return
+        p = self._para(role)
+        p["text"] += text
+        self._changed()
+
+    def live(self, role: str, text: str, final: bool):
+        p = self._para(role)
+        text = (text or "").strip()
+        if final:
+            p["live"] = ""
+            if text:
+                p["text"] = (p["text"].rstrip() + " " + text) if p["text"] else text
+            if not p["text"]:
+                self._paras.remove(p)
+        else:
+            p["live"] = text
+        self._changed()
+
+    # ── internals ────────────────────────────────────────────────────────────
+    def _para(self, role: str) -> dict:
+        now = time.monotonic()
+        last = self._paras[-1] if self._paras else None
+        if (last is None or last["role"] != role or self._closed
+                or now - self._last_t > self._PAUSE_NEW_PARA):
+            last = {"role": role, "text": "", "live": "", "shown": 0}
+            self._paras.append(last)
+        self._closed = False
+        self._last_t = now
+        return last
+
+    @staticmethod
+    def _full(p: dict) -> str:
+        return (p["text"] + (" " if p["text"] and p["live"] else "") + p["live"]).strip()
+
+    def _changed(self):
+        # Trim old paragraphs, always keep the newest.
+        while len(self._paras) > 1 and sum(len(self._full(p)) for p in self._paras) > self._MAX_CHARS:
+            self._paras.pop(0)
+        self._tick()
+        if self._needs_typing():
+            self._tmr.start()
+
+    def _needs_typing(self) -> bool:
+        return any(p["role"] == "ai" and p["shown"] < len(self._full(p)) for p in self._paras)
+
+    def _tick(self):
+        for p in self._paras:
+            n = len(self._full(p))
+            if p["role"] != "ai":
+                p["shown"] = n                      # your own captions show at once
+            elif p["shown"] < n:
+                p["shown"] = min(n, p["shown"] + 1 + (n - p["shown"]) // 18)
+            else:
+                p["shown"] = n
+        self._render()
+        if not self._needs_typing():
+            self._tmr.stop()
+
+    def _render(self):
+        doc = self._view.document()
+        doc.clear()
+        cur = QTextCursor(doc)
+        last = len(self._paras) - 1
+        for i, p in enumerate(self._paras):
+            bf = QTextBlockFormat()
+            bf.setBottomMargin(12)
+            bf.setLineHeight(140.0, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+            if i == 0:
+                cur.setBlockFormat(bf)
+            else:
+                cur.insertBlock(bf)
+            txt = self._full(p)[: p["shown"]]
+            if not txt:
+                continue
+            base = self._ai if p["role"] == "ai" else self._you
+            fade = 255 if i == last else 150        # older paragraphs dim
+            fmt = QTextCharFormat()
+            fg = QColor("#f4feff" if p["role"] == "ai" else "#ffdbe3")
+            fg.setAlpha(fade)
+            fmt.setForeground(fg)
+            strip = QColor(base)
+            strip.setAlpha(46 if i == last else 26)
+            fmt.setBackground(strip)
+            cur.insertText(" " + txt + " ", fmt)
+        self._align()
+
+    def _align(self):
+        """Bottom-align the text like a subtitle and keep the newest line visible."""
+        doc = self._view.document()
+        rf = doc.rootFrame()
+        ff = rf.frameFormat()
+        ff.setTopMargin(4)
+        rf.setFrameFormat(ff)
+        top = max(4.0, self._view.viewport().height() - doc.size().height() - 4)
+        if top > 4.0:
+            ff.setTopMargin(top)
+            rf.setFrameFormat(ff)
+        bar = self._view.verticalScrollBar()
+        bar.setValue(bar.maximum())
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if hasattr(self, "_paras"):
+            self._align()
+
 
 
 class LogWidget(QTextEdit):
@@ -2996,12 +3175,11 @@ class MainWindow(QMainWindow):
             l.setStyleSheet(f"color: {C.PRI}; background: transparent;")
             return l
 
-        lay.addWidget(_sec("ACTIVITY LOG"))
-        self._log = LogWidget()
-        self._log.setFixedHeight(122)
-        lay.addWidget(self._log)
+        # Activity log panel removed from the screen. The widget still exists
+        # (hidden) because the rest of the class writes to it.
+        self._log = LogWidget(w)
+        self._log.hide()
 
-        lay.addSpacing(8)
         lay.addWidget(_sec("LIVE TRANSCRIPT"))
         self._transcript = TranscriptWidget(
             self._assistant_name, you_color=C.RED, ai_color=C.PRI,

@@ -68,6 +68,10 @@ from core                       import confirm as confirm_gate
 from core                       import audio_devices
 from core.action_loader         import discover_actions
 from core.barge_in              import BargeInDetector
+try:
+    from core.echo_check        import EchoReference
+except Exception:                       # file missing -> barge-in works as before
+    EchoReference = None
 from core.wake_word             import (
     WakeWordDetector, is_ready as wake_is_ready, install_and_download as wake_install,
 )
@@ -94,6 +98,10 @@ BARGE_IN_MIN_RMS  = 900.0
 BARGE_IN_MARGIN   = 1.9
 BARGE_IN_HOLD     = 3
 BARGE_IN_WINDOW   = 5
+# After the detector fires, double-check that it is really YOU and not JARVIS's
+# own voice coming back through the speakers (core/echo_check.py). Fails open:
+# with headphones, or if unsure, the interrupt is accepted. Set False to disable.
+BARGE_IN_VERIFY   = True
 
 # How long the assistant stays awake with no user speech before it auto-sleeps
 # again (wake-word mode only).
@@ -426,7 +434,11 @@ class JarvisLive:
         self._barge_preroll        = collections.deque(maxlen=5)   # ~320 ms of mic kept while JARVIS speaks
         self.ui.on_text_command   = self._on_text_command
         self.ui.on_remote_clicked = self._make_remote_key
-        self.ui.on_interrupt      = self.interrupt
+        self.ui.on_interrupt      = self._interrupt_from_ui   # button runs on the GUI thread
+        self._echo = EchoReference(SEND_SAMPLE_RATE, RECEIVE_SAMPLE_RATE) \
+            if (EchoReference is not None and BARGE_IN_VERIFY) else None
+        self._flush_epoch          = 0     # +1 on every interrupt; the player flushes the speaker buffer
+        self._barge_reject_log     = 0.0
         self.ui.on_voice_change   = self._on_voice_change     # voice picker -> rebuild session
         self.ui.on_audio_device_change = self._on_audio_device_change
         self._reconnect_event: asyncio.Event | None = None
@@ -694,8 +706,20 @@ class JarvisLive:
             else:
                 self.ui.transcript("ai", text)
 
+    def _interrupt_from_ui(self) -> None:
+        """INTERRUPT button: it is clicked on the GUI thread, but the audio queues
+        belong to the asyncio loop, so hand the work over to that loop."""
+        loop = self._loop
+        if loop is not None and loop.is_running():
+            loop.call_soon_threadsafe(self.interrupt)
+        else:
+            self.interrupt()
+
     def interrupt(self) -> None:
         """Stop JARVIS mid-speech: drain queued audio and open mic immediately."""
+        # Tell the player to throw away what is already inside the speaker buffer,
+        # otherwise ~100-300 ms of the old sentence is still heard after "stop".
+        self._flush_epoch += 1
         # Only discard incoming audio if the model is still generating this turn.
         # If the turn already finished, nothing more will arrive, and leaving the
         # flag set would swallow the NEXT reply.
@@ -716,6 +740,9 @@ class JarvisLive:
         self.set_speaking(False)
         if self._turn_done_event:
             self._turn_done_event.clear()
+        self._barge.reset()
+        self._barge_preroll.clear()
+        self.ui.transcript_end_turn()      # stop the half-typed AI caption
         self.ui.write_log("SYS: Interrupted — listening...")
 
     def speak(self, text: str):
@@ -1013,13 +1040,32 @@ class JarvisLive:
             # JARVIS is talking: the mic is not streamed (it would hear itself),
             # but the local detector watches for a real voice over the echo.
             if jarvis_speaking and USE_BARGE_IN and not self.ui.muted and not self._phone_active:
-                self._barge_preroll.append(indata.tobytes())
+                self._barge_preroll.append(
+                    (indata.tobytes(), self._echo.position() if self._echo else 0))
                 # Tell the detector how loud JARVIS is right now, so it can
                 # predict the echo instead of guessing.
                 ref = self._play_rms if (time.monotonic() - self._play_rms_t) < 0.3 else None
                 if self._barge.feed(indata, ref=ref):
                     pre = list(self._barge_preroll)
+
+                    # Is it really you, or JARVIS's own echo? (fails open)
+                    if self._echo is not None and not self._echo.is_voice(
+                            [(np.frombuffer(b, dtype=np.int16), p) for b, p in pre[-4:]],
+                            floor_rms=BARGE_IN_MIN_RMS * 0.7):
+                        _now = time.monotonic()
+                        if _now - self._barge_reject_log > 2.0:
+                            self._barge_reject_log = _now
+                            print("[JARVIS] Barge-in ignored: sounds like my own echo")
+                        return
+
                     self._barge_preroll.clear()
+                    pre = [b for b, _p in pre]
+
+                    # Live captions never heard these first words (the mic is not
+                    # streamed while JARVIS speaks): give them the same audio.
+                    if self._live_stt is not None:
+                        for b in pre:
+                            self._live_stt.feed(b)
 
                     def _do_barge_in(pre=pre):
                         self.ui.write_log("SYS: Voice interrupt.")
@@ -1269,14 +1315,29 @@ class JarvisLive:
             self.ui.write_log(f"SYS: Speaker '{_spk_name}' unavailable — using system default.")
             stream = _open_spk(None)
 
+        def _flush_device():
+            """Throw away audio already handed to the sound card (instant stop)."""
+            try:
+                stream.abort()
+                stream.start()
+            except Exception as _e:
+                print(f"[JARVIS] Speaker flush failed: {_e}")
+
+        seen_epoch = self._flush_epoch
+
         try:
             while True:
+                if seen_epoch != self._flush_epoch:
+                    seen_epoch = self._flush_epoch
+                    _flush_device()
                 try:
                     chunk = await asyncio.wait_for(
                         self.audio_in_queue.get(),
                         timeout=0.1
                     )
                 except asyncio.TimeoutError:
+                    if seen_epoch != self._flush_epoch:
+                        continue
                     if (
                         self._turn_done_event
                         and self._turn_done_event.is_set()
@@ -1290,10 +1351,10 @@ class JarvisLive:
                 self.set_speaking(True)
 
                 # Batch all immediately-available chunks into one write to reduce
-                # thread-pool round-trips. Cap at ~200 ms so interrupt() still
-                # stops audio within ~200 ms.
+                # thread-pool round-trips. Cap at ~100 ms so interrupt() stops the
+                # audio quickly (a write cannot be cancelled once it has started).
                 batch = bytearray(chunk)
-                while len(batch) < 9600:   # 9600 bytes ~ 200 ms at 24 kHz / 16-bit mono
+                while len(batch) < 4800:   # 4800 bytes ~ 100 ms at 24 kHz / 16-bit mono
                     try:
                         batch.extend(self.audio_in_queue.get_nowait())
                     except asyncio.QueueEmpty:
@@ -1315,8 +1376,18 @@ class JarvisLive:
                 except Exception:
                     pass
 
+                # Remember what is sent to the speakers so the mic can recognise
+                # (and ignore) its own echo.
+                if self._echo is not None:
+                    try:
+                        self._echo.push_playback(np.frombuffer(bytes(batch), dtype=np.int16))
+                    except Exception:
+                        pass
+
                 try:
                     await asyncio.to_thread(stream.write, bytes(batch))
+                    if seen_epoch != self._flush_epoch:
+                        continue            # interrupted while writing: the top of the loop flushes
                     self._aud_out += len(batch)
                     self._flush_ai()
                 except (RuntimeError, asyncio.CancelledError):
@@ -1377,8 +1448,10 @@ class JarvisLive:
     QUIZ RULES:
 
     - Ask questions from science, technology, geography,
-    history, space, computers, nature and general knowledge.
-    - Start with easy questions and gradually increase difficulty.
+    history, space, computers, Mathematics nature and general knowledge.
+    - Start with moderate questions and gradually increase difficulty.
+    - I want to prepare for the NTPC so ask previous year questions more
+    - also give me 4 options
     - Ask only one question at a time.
     - If the user answers correctly, congratulate them.
     - If the answer is wrong, playfully tease them.
@@ -1687,6 +1760,8 @@ class JarvisLive:
                     self._gen_active           = False
                     self._barge.reset()
                     self._barge_preroll.clear()
+                    if self._echo is not None:
+                        self._echo.reset()
                     self._aud_in = self._aud_out = 0
 
                     print("[JARVIS] Connected.")
