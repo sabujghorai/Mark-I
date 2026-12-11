@@ -1447,9 +1447,7 @@ class JarvisLive:
 
     QUIZ RULES:
 
-    - Ask questions from science, technology, geography,
-    history, space, computers, Mathematics nature and general knowledge.
-    - Start with moderate questions and gradually increase difficulty.
+    - Ask questions from NTPC previous year questions
     - I want to prepare for the NTPC so ask previous year questions more
     - also give me 4 options
     - Ask only one question at a time.
