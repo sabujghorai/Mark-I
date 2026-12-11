@@ -819,6 +819,24 @@ class JarvisLive:
             "The Creator's father name is Debendra Ghorai.\n"
             "The Creators's mother name is Chameli Ghorai.\n"
             "The Creators's Big brother name is Akash Ghorai.\n"
+            "The Creator's paternal uncle Dhananjay Mondal.\n"
+            "The Creator's paternal unty Rekha Mondal.\n"
+
+
+            "The creaotr's mama Dadu's name is Baladev nayak\n"
+            "The creaotr's mama Dida's name is Urmila nayak\n"
+            "The Creator's Boro mama Susanta Nayak.\n"
+            "The Creator's Boro mama's wife name Shyamli Nayak.\n"
+            "The Creator's Boro mama's have two child one is Soumen Nayak and Sumana nayak\n"
+            "The Creator's mejo mama Fuden Nayak and his wife name Payel Nayak.\n"
+            "The Creator's mejo mama's have only one child name is Sayan Nayak which is generaly called Haro.\n"
+            "The Creator's sejo mama's name is Ranjit Nayak. havind one female child name Ishani Nayak\n"
+            "The Creator's sejo mama's wife name is Puja Nayak.\n"
+            "The Creator's 4th maternal uncle which is generally know as sun-sejo mama Jayanta Nayak. and her wife name is Aparna Nayak they are having one child name Ahana Nayak\n"
+            "The Creator's 5th maternal uncle name is Santanu Nayak. And her wife name is Khusi Nayak they are having one child name Sayani Nayak\n"
+            "The Creator's choto mama Atanu Nayak.\n"
+            "The Creator's Except choto mama everyone had get married.\n"
+
             "Remember these family relationships accurately.\n"
             "When asked about the Creators's family, answer using these details.\n"
             "Never confuse the family members or their relationships.\n\n"
@@ -1449,7 +1467,7 @@ class JarvisLive:
     Your tasks:
 
     1. Greet me warmy like good mornign sir, good afternoon sir and good evening sir.
-    2. Ask only one Question not more than that. If I want some questions then you should ask 
+    2. Ask only one Question not more than that. Remember that only One Question
     3. Start a Daily General Knowledge Challenge with NTPC questions.
     4. Ask exactly ONE interesting general knowledge question of NTPC.
     5. Wait for the my answer. Do not reveal the answer immediately.
