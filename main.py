@@ -397,7 +397,7 @@ class JarvisLive:
                 print(f"[LiveSTT] disabled: {_e}")
                 self._live_stt = None
 
-        self._asst_name     = "JARVIS"   # updated each session from config
+        self._asst_name     = ""   # updated each session from config
         self.session        = None
         self.audio_in_queue = None
 
@@ -816,11 +816,11 @@ class JarvisLive:
 
             "[Sabuj Ghorai FAMILY INFORMATION]\n"
 
-            "The user's father is Debendra Ghorai.\n"
-            "The user's mother is Chameli Ghorai.\n"
-            "The user's brother is Akash Ghorai.\n"
+            "The Creator's father name is Debendra Ghorai.\n"
+            "The Creators's mother name is Chameli Ghorai.\n"
+            "The Creators's Big brother name is Akash Ghorai.\n"
             "Remember these family relationships accurately.\n"
-            "When asked about the user's family, answer using these details.\n"
+            "When asked about the Creators's family, answer using these details.\n"
             "Never confuse the family members or their relationships.\n\n"
 
         )
@@ -1449,7 +1449,7 @@ class JarvisLive:
     Your tasks:
 
     1. Greet me warmy like good mornign sir, good afternoon sir and good evening sir.
-    2. 
+    2. Ask only one Question not more than that. If I want some questions then you should ask 
     3. Start a Daily General Knowledge Challenge with NTPC questions.
     4. Ask exactly ONE interesting general knowledge question of NTPC.
     5. Wait for the my answer. Do not reveal the answer immediately.
@@ -1772,7 +1772,7 @@ class JarvisLive:
                         self._echo.reset()
                     self._aud_in = self._aud_out = 0
 
-                    print("[JARVIS] Connected.")
+                    print("[] Connected.")
                     if _resumed_with:
                         self.ui.write_log("SYS: Reconnected — conversation restored.")
 
@@ -1782,11 +1782,11 @@ class JarvisLive:
                         self._ensure_wake_detector()
                         self._awake = False
                         self.ui.set_state("SLEEPING")
-                        self.ui.write_log("SYS: JARVIS online — sleeping. Say 'Hey Jarvis' to wake me.")
+                        self.ui.write_log("SYS: System online — sleeping. Say 'Hey Jarvis' to wake me.")
                     else:
                         self._awake = True
                         self.ui.set_state("LISTENING")
-                        self.ui.write_log("SYS: JARVIS online.")
+                        self.ui.write_log("SYS: System online.")
 
                     if self._dashboard:
                         await self._dashboard.broadcast({"type": "status", "state": "active"})
@@ -1819,7 +1819,7 @@ class JarvisLive:
                 # TaskGroup raises BaseExceptionGroup when tasks are cancelled).
                 # Voluntary reconnect (voice change) — not an error.
                 if _is_reconnect_signal(e):
-                    print("[JARVIS] Voluntary reconnect requested.")
+                    print("[System] Voluntary reconnect requested.")
                     if not _keep_context_of(e):
                         # A deliberate clean slate (voice change) — drop the handle.
                         self._resume_handle = None
@@ -1834,14 +1834,14 @@ class JarvisLive:
                     or "INVALID_ARGUMENT" in str(e)
                     or "NOT_FOUND" in str(e)
                 ):
-                    print("[JARVIS] Resumption handle rejected — starting a fresh session")
+                    print("[System] Resumption handle rejected — starting a fresh session")
                     self.ui.write_log("SYS: Could not restore the conversation — starting fresh.")
                     self._resume_handle = None
                     self._conn_backoff = 0
                     continue
 
                 err_str = str(e)
-                print(f"[JARVIS] Error ({type(e).__name__}): {e}")
+                print(f"[System] Error ({type(e).__name__}): {e}")
                 traceback.print_exc()
 
                 # Proactive audio rejected by the server (preview API drift) —
@@ -1895,7 +1895,7 @@ class JarvisLive:
                 await self._dashboard.broadcast({"type": "status", "state": "sleeping"})
 
             delay = self._conn_backoff
-            print(f"[JARVIS] Reconnecting in {delay}s...")
+            print(f"[System] Reconnecting in {delay}s...")
             await asyncio.sleep(delay)
 
 
