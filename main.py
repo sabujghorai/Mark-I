@@ -1924,7 +1924,6 @@ def main():
             asyncio.run(jarvis.run())
         except KeyboardInterrupt:
             print("\nShutting down...")
-
     threading.Thread(target=runner, daemon=True).start()
     ui.root.mainloop()
 
