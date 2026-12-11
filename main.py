@@ -921,8 +921,8 @@ class JarvisLive:
                     self._pending_vision = (img_b, mime_t, user_text, angle)
                     result = (
                         f"[VISION_ACTIVE] {_stall.capitalize()} captured. "
-                        f"Immediately say ONE short natural sentence in the user's own language, "
-                        f"telling them you are looking at their {_stall} right now. "
+                        f"Immediately say ONE short natural sentence in the my own language own language, "
+                        f"tell him that you are looking at his {_stall} right now. "
                         f"Do NOT describe or guess content — the actual image arrives in the NEXT message."
                     )
 
@@ -1404,7 +1404,7 @@ class JarvisLive:
 
     
     async def _send_startup_briefing(self) -> None:
-        """Greet the user and start a daily general knowledge quiz."""
+        """Greet Sabuj Ghorai and start a daily general knowledge quiz."""
 
         memory = load_memory()
         identity = memory.get("identity", {})
@@ -1439,10 +1439,10 @@ class JarvisLive:
 
     Your tasks:
 
-    1. Greet the user warmly.
-    2. Tell them the current time is {time_str}.
-    3. Start a Daily General Knowledge Challenge.
-    4. Ask exactly ONE interesting general knowledge question.
+    1. Greet me warmy like good mornign sir, good afternoon sir and good evening sir.
+    2. Tell me the current time is {time_str}.
+    3. Start a Daily General Knowledge Challenge with NTPC questions.
+    4. Ask exactly ONE interesting general knowledge question of NTPC.
     5. Wait for the user's answer. Do not reveal the answer immediately.
 
     QUIZ RULES:
@@ -1451,8 +1451,8 @@ class JarvisLive:
     - I want to prepare for the NTPC so ask previous year questions more
     - also give me 4 options
     - Ask only one question at a time.
-    - If the user answers correctly, congratulate them.
-    - If the answer is wrong, playfully tease them.
+    - If I am able to answers correctly, congratulate me.
+    - If the answer is wrong, playfully tease me.
     - If the user says "I don't know", give them a funny,
     friendly roast.
     - Never use genuinely hurtful or offensive insults.
@@ -1470,7 +1470,7 @@ class JarvisLive:
     - Never intentionally repeat a previously asked question.
     - Change the topic every time.
     - Randomly select from science, technology, AI,
-    geography, history, space, sports and nature.
+    geography, history, space, sports,nature and NTPC.
     - Avoid common textbook questions.
     - Prefer interesting and challenging questions.
     - Never ask the same question with slightly different wording.
@@ -1479,7 +1479,7 @@ class JarvisLive:
     - Do not fetch, read, or announce news.
     - Do not call any tools for the quiz.
     - Do not ask multiple questions together.
-    - Speak naturally, like a witty personal assistant.
+    - Speak angry, like a angry personal assistant.
     - Speak in {lang}.
     {name_clause}
     {session_clause}
