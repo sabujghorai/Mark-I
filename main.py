@@ -1490,7 +1490,6 @@ class JarvisLive:
     - Keep track of the score during the conversation.
     - Never make up facts or incorrect answers.
 
-
     QUESTION VARIETY RULES:
 
     - Every startup must begin with a fresh GK question.
