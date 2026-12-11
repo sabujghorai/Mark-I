@@ -1461,7 +1461,6 @@ class JarvisLive:
 
         prompt = f"""
     You are Ai, the user's personal AI assistant that made by Sabuj Ghorai.
-
     This is a new startup session.
 
     Your tasks:
