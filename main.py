@@ -1510,7 +1510,6 @@ class JarvisLive:
     - Speak in {lang}.
     {name_clause}
     {session_clause}
-
     Now greet the user and ask the first GK question.
 
     """
