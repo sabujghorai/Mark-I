@@ -22,7 +22,7 @@ from PyQt6.QtCore import QPointF, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QTextCharFormat
 from PyQt6.QtWidgets import QSizePolicy, QTextEdit, QWidget
 
-_LAT, _LON = 65, 125          # 4140 dots - raise for denser, lower for speed
+_LAT, _LON = 70, 125          # 4140 dots - raise for denser, lower for speed
 _NC = 32                     # colour buckets across the screen (left -> right)
 _DEPTH = 4                   # depth buckets (back dim/small -> front bright/big)
 
@@ -59,22 +59,24 @@ class OrbCanvas(QWidget):
         self.state = "INITIALISING"
         self._assistant_name = assistant_name
 
-        # --- sphere geometry (latitude / longitude grid) --------------------
-        lat = np.linspace(-math.pi / 2 * 0.985, math.pi / 2 * 0.985, _LAT)
-        lon = np.linspace(0, 2 * math.pi, _LON, endpoint=False)
-        la, lo = np.meshgrid(lat, lon, indexing="ij")
-        la, lo = la.ravel(), lo.ravel()
-        self._base = np.stack(
-            [np.cos(la) * np.sin(lo), np.sin(la), np.cos(la) * np.cos(lo)], axis=1
-        ).astype(np.float32)
-
-        rng = np.random.default_rng(7)
-        n = len(la)
+        
+        # --- Random sphere geometry -----------------------------------------
+        rng = np.random.default_rng()
+        n = _LAT * _LON
+        z = rng.uniform(-1.0, 1.0, n)
+        theta = rng.uniform(0.0, 2.0 * math.pi, n)
+        radius = np.sqrt(1.0 - z * z)
+        self._base = np.column_stack((
+            radius * np.sin(theta),
+            z,
+            radius * np.cos(theta)
+        )).astype(np.float32)
         d = rng.normal(size=(n, 3))
         d /= np.linalg.norm(d, axis=1, keepdims=True)
-        self._dir = d.astype(np.float32)                         # scatter direction
-        self._mag = rng.uniform(0.3, 1.0, n).astype(np.float32)  # scatter distance
+        self._dir = d.astype(np.float32)
+        self._mag = rng.uniform(0.3, 1.0, n).astype(np.float32)
         self._phase = rng.uniform(0, 2 * math.pi, n).astype(np.float32)
+
 
         self._colors = [_grad(i / (_NC - 1)) for i in range(_NC)]
         self._alpha = [60, 120, 185, 245]
@@ -101,23 +103,32 @@ class OrbCanvas(QWidget):
         if lv > self._live_amp:
             self._live_amp = lv
 
+    
+
     def _step(self) -> None:
         self._live_amp *= 0.88
         self._amp += (self._live_amp - self._amp) * 0.4
 
         target = 0.0
-        if not self.muted:
-            target = min(1.0, self._amp * 1.8)
-            if self.speaking:
-                target = max(target, 0.35)          # keep it alive while JARVIS talks
-            if self.state in ("THINKING", "PROCESSING"):
-                target = max(target, 0.12)
-        self._scatter += (target - self._scatter) * 0.18
 
-        # always rotating; a touch faster while the dots are bursting
-        self._yaw += 0.005 + 0.010 * self._scatter
+        if not self.muted:
+            target = min(0.55, self._amp * 1.1)
+
+            if self.speaking:
+                target = max(target, 0.16)
+
+            if self.state in ("THINKING", "PROCESSING"):
+                target = max(target, 0.07)
+
+        self._scatter += (target - self._scatter) * 0.20
+
+        # Smooth, responsive rotation
+        self._yaw += 0.005 + 0.006 * self._scatter
         self._t += 0.025
+
         self.update()
+
+
 
     def paintEvent(self, _):
         p = QPainter(self)
