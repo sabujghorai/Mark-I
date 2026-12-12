@@ -22,7 +22,7 @@ from PyQt6.QtCore import QPointF, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QTextCharFormat
 from PyQt6.QtWidgets import QSizePolicy, QTextEdit, QWidget
 
-_LAT, _LON = 60, 120          # 4140 dots - raise for denser, lower for speed
+_LAT, _LON = 65, 125          # 4140 dots - raise for denser, lower for speed
 _NC = 32                     # colour buckets across the screen (left -> right)
 _DEPTH = 4                   # depth buckets (back dim/small -> front bright/big)
 
