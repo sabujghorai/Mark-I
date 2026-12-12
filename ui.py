@@ -299,7 +299,8 @@ class TranscriptWidget(QFrame):
 
     @staticmethod
     def _full(p: dict) -> str:
-        return (p["text"] + (" " if p["text"] and p["live"] else "") + p["live"]).strip()
+        from roman import romanize
+        return romanize((p["text"] + (" " if p["text"] and p["live"] else "") + p["live"]).strip())
 
     def _changed(self):
         # Trim old paragraphs, always keep the newest.
@@ -344,7 +345,7 @@ class TranscriptWidget(QFrame):
             base = self._ai if p["role"] == "ai" else self._you
             fade = 255 if i == last else 150        # older paragraphs dim
             fmt = QTextCharFormat()
-            fg = QColor("#f4feff" if p["role"] == "ai" else "#ffdbe3")
+            fg = QColor("#bbffc1" if p["role"] == "ai" else "#eaf6f6")
             fg.setAlpha(fade)
             fmt.setForeground(fg)
             strip = QColor(base)
@@ -354,16 +355,7 @@ class TranscriptWidget(QFrame):
         self._align()
 
     def _align(self):
-        """Bottom-align the text like a subtitle and keep the newest line visible."""
-        doc = self._view.document()
-        rf = doc.rootFrame()
-        ff = rf.frameFormat()
-        ff.setTopMargin(4)
-        rf.setFrameFormat(ff)
-        top = max(4.0, self._view.viewport().height() - doc.size().height() - 4)
-        if top > 4.0:
-            ff.setTopMargin(top)
-            rf.setFrameFormat(ff)
+        """Start the text at the top and keep the newest line visible."""
         bar = self._view.verticalScrollBar()
         bar.setValue(bar.maximum())
 
@@ -785,7 +777,7 @@ class SetupOverlay(QWidget):
                  align=Qt.AlignmentFlag.AlignCenter):
             w = QLabel(txt)
             w.setAlignment(align)
-            w.setFont(QFont("Courier New", font_size,
+            w.setFont(QFont("Rajdhani", font_size,
                             QFont.Weight.Bold if bold else QFont.Weight.Normal))
             w.setStyleSheet(f"color: {color}; background: transparent;")
             return w
@@ -2467,10 +2459,7 @@ class MainWindow(QMainWindow):
         self.resize(_DEFAULT_W, _DEFAULT_H)
 
         screen = QApplication.primaryScreen().availableGeometry()
-        self.move(
-            (screen.width()  - _DEFAULT_W) // 2,
-            (screen.height() - _DEFAULT_H) // 2,
-        )
+        self.move(screen.left(), screen.top())
 
         self.on_text_command   = None
         self.on_remote_clicked = None   # callable: () -> (url, key) | None
@@ -2578,7 +2567,7 @@ class MainWindow(QMainWindow):
 
         from attach import add_attach      # new
         add_attach(self)                   # new
-        
+
         # Quick-access drawer (floating overlay, built after central widget layout is done)
         self._quick_drawer = self._build_quick_drawer()
         self._update_autostart_btn(self._check_autostart())
@@ -3099,7 +3088,7 @@ class MainWindow(QMainWindow):
 
         def _badge(txt, color=C.TEXT_MED):
             l = QLabel(txt)
-            l.setFont(QFont("Courier New", 8))
+            l.setFont(_hud_font(12))
             l.setStyleSheet(f"color: {color}; background: transparent;")
             return l
 
@@ -3174,7 +3163,7 @@ class MainWindow(QMainWindow):
 
         def _sec(txt):
             l = QLabel(f"\u25b6  {txt}")
-            l.setFont(QFont("Courier New", 8, QFont.Weight.Bold))
+            l.setFont(_hud_font(13))
             l.setStyleSheet(f"color: {C.PRI}; background: transparent;")
             return l
 
@@ -3185,7 +3174,7 @@ class MainWindow(QMainWindow):
 
         lay.addWidget(_sec("LIVE TRANSCRIPT"))
         self._transcript = TranscriptWidget(
-            self._assistant_name, you_color=C.RED, ai_color=C.PRI,
+            self._assistant_name, you_color="#0BE4F4", ai_color="#0DBF43",
             bg=C.PANEL, border=C.BORDER)
         lay.addWidget(self._transcript, stretch=1)
 

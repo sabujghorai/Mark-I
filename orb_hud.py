@@ -198,8 +198,9 @@ class OrbCanvas(QWidget):
         else:
             txt, col = self.state, QColor("#5ab8cc")
         p.setPen(col)
-        p.setFont(QFont("Courier New", 10, QFont.Weight.Bold))
-        p.drawText(0, int(cy + R * 1.38), W, 22, Qt.AlignmentFlag.AlignCenter,
+        from ui import _hud_font
+        p.setFont(_hud_font(15))
+        p.drawText(0, int(cy + R * 1.38), W, 28, Qt.AlignmentFlag.AlignCenter,
                    f"\u25cf  {txt}")
         p.end()
 
