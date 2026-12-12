@@ -22,7 +22,7 @@ from PyQt6.QtCore import QPointF, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QTextCharFormat
 from PyQt6.QtWidgets import QSizePolicy, QTextEdit, QWidget
 
-_LAT, _LON = 46, 90          # 4140 dots - raise for denser, lower for speed
+_LAT, _LON = 60, 120          # 4140 dots - raise for denser, lower for speed
 _NC = 32                     # colour buckets across the screen (left -> right)
 _DEPTH = 4                   # depth buckets (back dim/small -> front bright/big)
 
@@ -78,7 +78,7 @@ class OrbCanvas(QWidget):
 
         self._colors = [_grad(i / (_NC - 1)) for i in range(_NC)]
         self._alpha = [60, 120, 185, 245]
-        self._size = [1.6, 2.4, 3.2, 4.0]
+        self._size = [0.7, 0.9, 1.1, 1.4]
 
         # --- animation state -------------------------------------------------
         self._yaw = 0.0

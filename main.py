@@ -1504,7 +1504,7 @@ class JarvisLive:
     - Do not fetch, read, or announce news.
     - Do not call any tools for the quiz.
     - Do not ask multiple questions together.
-    - Speak angry, like a angry personal assistant.
+    - Speak politely, like a brother like a buddy personal assistant.
     - Speak in {lang}.
     {name_clause}
     {session_clause}
