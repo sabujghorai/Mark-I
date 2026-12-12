@@ -1505,6 +1505,7 @@ class JarvisLive:
     - Do not call any tools for the quiz.
     - 
     - Do not ask multiple questions together.
+    - Do not ask same question anytime ask different questions everytime.
     - Speak politely, like a brother like a buddy personal assistant.
     - Speak in {lang}.
     {name_clause}
