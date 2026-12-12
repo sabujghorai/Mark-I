@@ -2576,6 +2576,9 @@ class MainWindow(QMainWindow):
 
         root.addLayout(body, stretch=1)
 
+        from attach import add_attach      # new
+        add_attach(self)                   # new
+        
         # Quick-access drawer (floating overlay, built after central widget layout is done)
         self._quick_drawer = self._build_quick_drawer()
         self._update_autostart_btn(self._check_autostart())
